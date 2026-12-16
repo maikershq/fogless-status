@@ -58,7 +58,11 @@ function addBars(container, observations, endMs) {
   for (let index = 0; index < buckets; index += 1) {
     const from = endMs - DAY_MS + index * BUCKET_MS;
     const to = from + BUCKET_MS;
-    const inWindow = observations.filter((entry) => entry.at >= from && entry.at < to);
+    const inWindow = observations.filter((entry) =>
+      index === buckets - 1
+        ? entry.at >= from && entry.at <= to
+        : entry.at >= from && entry.at < to,
+    );
     const bar = el("span", "bar");
 
     if (inWindow.length === 0) {
@@ -107,7 +111,13 @@ function renderCheck(check, history, endMs) {
   const barRow = el("div", "uptime-row");
   barRow.append(
     el("span", "uptime", pct === null ? "Awaiting history" : `${pct.toFixed(1)}% uptime`),
-    el("span", "uptime-note", observations.length ? `${observations.length} checks · last 24h` : "last 24h"),
+    el(
+      "span",
+      "uptime-note",
+      observations.length
+        ? `${observations.length} ${observations.length === 1 ? "check" : "checks"} · last 24h`
+        : "last 24h",
+    ),
   );
 
   const bars = el("div", "bars");
