@@ -1,0 +1,63 @@
+name: Check Fogless and publish status
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fogless-status
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the monitor
+        run: python3 -m unittest discover -s tests -v
+      - name: Check the page script
+        run: node --check status.js
+      - name: Keep scheduled monitoring active
+        if: github.event_name == 'schedule'
+        run: |
+          today="$(date -u +%F)"
+          if [ "$(cat .github/heartbeat 2>/dev/null || true)" != "$today" ]; then
+            printf '%s\n' "$today" > .github/heartbeat
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/heartbeat
+            git commit -m "chore: heartbeat status monitor"
+            git push
+          fi
+      - name: Probe Fogless from outside
+        env:
+          FOGLESS_STATUS_URL: https://maikershq.github.io/fogless-status/status.json
+        run: |
+          python3 monitor.py --out _site/status.json
+          cp index.html status.css status.js .nojekyll _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

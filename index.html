@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta
+      name="description"
+      content="Fogless public status: current health and 24-hour uptime for the website, API, sync dashboard and MCP endpoint."
+    />
+    <title>Fogless Status</title>
+    <link rel="stylesheet" href="./status.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <a class="wordmark" href="https://fogless.xyz/">Fogless</a>
+        <span class="division" aria-hidden="true"></span>
+        <span class="census">Status</span>
+      </header>
+
+      <section class="hero" id="hero" data-state="loading">
+        <p class="eyebrow">Public service status</p>
+        <h1 id="headline" aria-live="polite">Checking Fogless&hellip;</h1>
+        <p class="hero-detail" id="detail">Loading the latest checks.</p>
+      </section>
+
+      <section class="board" aria-labelledby="services-heading">
+        <div class="board-head">
+          <div>
+            <h2 id="services-heading">Services</h2>
+            <p class="board-note" id="checked-at">Last checked &mdash;</p>
+          </div>
+          <p class="legend">
+            Last 24 hours<br />
+            <span class="legend-item"><i class="key key-ok"></i> OK</span>
+            <span class="legend-item"><i class="key key-down"></i> Down</span>
+            <span class="legend-item"><i class="key key-none"></i> No check</span>
+          </p>
+        </div>
+
+        <div class="checks" id="checks" aria-busy="true" aria-live="polite">
+          <p class="loading">Loading checks&hellip;</p>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p>
+          Checks run from GitHub Actions, outside Fogless. They open only public pages and never use an
+          account or key. Each bar is a 30-minute window.
+        </p>
+        <p class="foot-link"><a href="https://fogless.xyz/">Open Fogless <span aria-hidden="true">&nearr;</span></a></p>
+      </footer>
+
+      <noscript>
+        <p class="noscript">The status feed needs JavaScript. Enable it to see the latest checks.</p>
+      </noscript>
+    </main>
+    <script src="./status.js" defer></script>
+  </body>
+</html>
