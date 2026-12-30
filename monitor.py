@@ -143,11 +143,29 @@ def validate_response(kind: str, raw: bytes) -> str | None:
     return "Unknown check type"
 
 
+def validate_mcp_auth_challenge(raw: bytes) -> str | None:
+    """Zero-trust `/mcp` answers 401 with a JSON-RPC -32001 challenge when unauthenticated."""
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return "HTTP 401"
+    error = data.get("error") if isinstance(data, dict) else None
+    if (
+        isinstance(data, dict)
+        and data.get("jsonrpc") == "2.0"
+        and isinstance(error, dict)
+        and error.get("code") == -32001
+    ):
+        return None
+    return "HTTP 401"
+
+
 def probe(spec: CheckSpec, timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
     """One public HTTP check. Failures become data; they never raise out of the monitor."""
     headers = {"User-Agent": USER_AGENT}
     data = None
     method = "GET"
+    mcp_key = os.environ.get("FOGLESS_STATUS_MCP_KEY", "").strip()
     if spec.kind == "mcp":
         method = "POST"
         data = MCP_REQUEST
@@ -157,6 +175,8 @@ def probe(spec: CheckSpec, timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
                 "Accept": "application/json, text/event-stream",
             }
         )
+        if mcp_key:
+            headers["Authorization"] = f"Bearer {mcp_key}"
 
     request = urllib.request.Request(spec.url, data=data, headers=headers, method=method)
     started = time.monotonic()
@@ -172,7 +192,11 @@ def probe(spec: CheckSpec, timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
             detail = validate_response(spec.kind, raw)
     except urllib.error.HTTPError as error:
         status = int(error.code)
-        detail = f"HTTP {status}"
+        if spec.kind == "mcp" and status == 401 and not mcp_key:
+            raw = error.read(1_000_000) if hasattr(error, "read") else b""
+            detail = validate_mcp_auth_challenge(raw)
+        else:
+            detail = f"HTTP {status}"
     except urllib.error.URLError as error:
         detail = "Request timed out" if isinstance(error.reason, TimeoutError) else "Connection failed"
     except TimeoutError:

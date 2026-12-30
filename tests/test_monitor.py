@@ -57,6 +57,30 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(request.data, monitor.MCP_REQUEST)
         self.assertTrue(result["ok"])
 
+    def test_mcp_probe_accepts_zero_trust_jsonrpc_401_challenge(self):
+        import io
+        body = json.dumps(
+            {"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "Fogless needs an API key."}}
+        ).encode()
+        error = urllib.error.HTTPError(
+            self.checks["mcp"].url, 401, "Unauthorized", {}, io.BytesIO(body)
+        )
+        with mock.patch.object(monitor.urllib.request, "urlopen", side_effect=error):
+            result = monitor.probe(self.checks["mcp"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], 401)
+        self.assertIsNone(result["detail"])
+
+    def test_mcp_probe_rejects_non_jsonrpc_401(self):
+        import io
+        error = urllib.error.HTTPError(
+            self.checks["mcp"].url, 401, "Unauthorized", {}, io.BytesIO(b"<html>blocked</html>")
+        )
+        with mock.patch.object(monitor.urllib.request, "urlopen", side_effect=error):
+            result = monitor.probe(self.checks["mcp"])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], 401)
+
     def test_http_503_is_recorded_without_raising(self):
         error = urllib.error.HTTPError(self.checks["website"].url, 503, "unavailable", {}, None)
         with mock.patch.object(monitor.urllib.request, "urlopen", side_effect=error):
